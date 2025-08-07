@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>El Laberinto del Queso</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Tone.js for sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f8ff; /* Light sky blue background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            overflow: auto; /* Allow scrolling if content is too large */
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            background-color: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            max-width: 900px;
+            width: 100%;
+            align-items: center;
+            animation: fadeIn 1s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .title {
+            color: #4b0082; /* Indigo */
+            text-align: center;
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .instructions {
+            text-align: center;
+            color: #555;
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+        }
+
+        .character-selection, .tempo-selection {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .character-card, .tempo-card {
+            background-color: #e0f2f7; /* Light cyan */
+            border-radius: 15px;
+            padding: 15px;
+            width: 180px;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .character-card:hover, .tempo-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+        }
+
+        .character-card.selected, .tempo-card.selected {
+            border-color: #8a2be2; /* BlueViolet */
+            box-shadow: 0 0 0 4px #8a2be2, 0 8px 16px rgba(0, 0, 0, 0.2);
+            transform: scale(1.03);
+        }
+
+        .character-card img {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 10px;
+            border-radius: 50%;
+            background-color: #fff;
+            object-fit: contain;
+            padding: 5px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .character-card h3, .tempo-card h3 {
+            color: #6a0dad; /* DarkOrchid */
+            font-size: 1.3rem;
+            margin-bottom: 5px;
+        }
+
+        .character-card p, .tempo-card p {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .start-button {
+            background-color: #6a0dad; /* DarkOrchid */
+            color: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.2s;
+            border: none;
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .start-button:hover {
+            background-color: #4b0082; /* Indigo */
+            transform: translateY(-3px);
+        }
+
+        .game-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            width: 100%;
+            display: none; /* Hidden initially */
+            position: relative; /* CRITICAL: This is the reference point for the pause button */
+        }
+
+        canvas {
+            background-color: #a7d9f7; /* Light blue for maze walls */
+            border: 5px solid #4b0082; /* Indigo border */
+            border-radius: 15px;
+            display: block;
+            touch-action: none; /* Prevent browser default touch actions */
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 600px; /* Match canvas width roughly */
+            padding: 10px 0;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #4b0082;
+        }
+        .timer-display {
+            color: #dc3545; /* Red for timer */
+        }
+
+        .pause-button {
+            background-color: #4b0082;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            border: none;
+            /* CRITICAL: New position relative to the .game-area container */
+            position: absolute;
+            left: 10px;
+            bottom: 10px;
+        }
+        .pause-button:hover {
+            background-color: #6a0dad;
+        }
+
+        /* Message Box / Puzzle Modal */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            display: none; /* Hidden by default */
+        }
+
+        .modal-content {
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            transform: scale(0.9);
+            animation: modalPopIn 0.3s forwards;
+            position: relative;
+        }
+
+        @keyframes modalPopIn {
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-content h2 {
+            color: #6a0dad;
+            margin-bottom: 20px;
+            font-size: 2rem;
+        }
+
+        .modal-content p {
+            font-size: 1.4rem;
+            color: #333;
+            margin-bottom: 25px;
+        }
+
+        .modal-content input[type="number"] {
+            width: 100px;
+            padding: 10px;
+            font-size: 1.5rem;
+            text-align: center;
+            border: 2px solid #8a2be2;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .modal-content input[type="number"]:focus {
+            border-color: #4b0082;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .modal-button {
+            background-color: #6a0dad;
+            color: white;
+            padding: 12px 25px;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            border: none;
+        }
+
+        .modal-button.cancel {
+            background-color: #ccc;
+        }
+
+        .modal-button:hover {
+            background-color: #4b0082;
+        }
+        .modal-button.cancel:hover {
+            background-color: #bbb;
+        }
+
+        .feedback-message {
+            margin-top: 15px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #dc3545; /* Red for incorrect */
+            display: none;
+        }
+        .feedback-message.correct {
+            color: #28a745; /* Green for correct */
+        }
+        .game-over-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(255, 255, 255, 0.95);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            z-index: 1001;
+            display: none; /* Hidden by default */
+        }
+
+        .game-over-message h2 {
+            color: #4b0082;
+            font-size: 3rem;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .game-over-message p {
+            font-size: 1.5rem;
+            color: #333;
+            margin-bottom: 30px;
+        }
+
+        .restart-button {
+            background-color: #6a0dad;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.2s;
+            border: none;
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .restart-button:hover {
+            background-color: #4b0082;
+            transform: translateY(-3px);
+        }
+
+        /* Continue to Extra Level Modal */
+        .continue-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            display: none; /* Hidden by default */
+        }
+
+        .continue-modal .modal-content {
+            animation: modalPopIn 0.3s forwards;
+        }
+
+        /* Pause Modal */
+        #pauseModal {
+            display: none; /* Hidden by default */
+        }
+
+
+        /* Responsive Adjustments */
+        @media (max-width: 768px) {
+            .game-container {
+                padding: 20px;
+                gap: 15px;
+            }
+            .title {
+                font-size: 2rem;
+            }
+            .instructions {
+                font-size: 1rem;
+            }
+            .character-card, .tempo-card {
+                width: 140px;
+                padding: 10px;
+            }
+            .character-card img {
+                width: 60px;
+                height: 60px;
+            }
+            .character-card h3, .tempo-card h3 {
+                font-size: 1.1rem;
+            }
+            .character-card p, .tempo-card p {
+                font-size: 0.8rem;
+            }
+            .start-button {
+                padding: 12px 25px;
+                font-size: 1.3rem;
+            }
+            .game-info {
+                font-size: 1rem;
+            }
+            .modal-content h2 {
+                font-size: 1.5rem;
+            }
+            .modal-content p {
+                font-size: 1.2rem;
+            }
+            .modal-content input[type="number"] {
+                font-size: 1.2rem;
+                width: 80px;
+            }
+            .modal-button {
+                padding: 10px 20px;
+                font-size: 1rem;
+            }
+             .game-over-message h2 {
+                font-size: 2rem;
+            }
+            .game-over-message p {
+                font-size: 1.2rem;
+            }
+            .restart-button {
+                padding: 12px 25px;
+                font-size: 1.3rem;
+            }
+            .pause-button {
+                padding: 6px 12px;
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div id="characterSelectionScreen" class="text-center">
+            <h1 class="title">¡El Laberinto del Queso!</h1>
+            <p class="instructions">
+                ¡Bienvenido! Elige a tu personaje y la velocidad del juego para empezar la aventura en busca de queso.
+                Cada personaje tiene una forma única de moverse por el laberinto.
+            </p>
+            <div class="character-selection">
+                <div class="character-card" data-character="olli">
+                    <img src="https://placehold.co/80x80/ffe0b2/8d6e63?text=OLLI" alt="Olli (forma de ratón)">
+                    <h3>Olli</h3>
+                    <p>Detecta cambios. Velocidad normal. (Forma de ratón)</p>
+                </div>
+                <div class="character-card" data-character="corri">
+                    <img src="https://placehold.co/80x80/c8e6c9/388e3c?text=CORRI" alt="Corri (forma de ratón)">
+                    <h3>Corri</h3>
+                    <p>Actúa rápido. ¡Un poco más veloz! (Forma de ratón)</p>
+                </div>
+                <div class="character-card" data-character="kif">
+                    <img src="https://placehold.co/80x80/ffcdd2/b71c1c?text=KIF" alt="Kif (forma de persona)">
+                    <h3>Kif</h3>
+                    <p>Temeroso al cambio. Más lento y se detiene un momento al tomar queso. (Forma de persona)</p>
+                </div>
+                <div class="character-card" data-character="kof">
+                    <img src="https://placehold.co/80x80/bbdefb/1976d2?text=KOF" alt="Kof (forma de persona)">
+                    <h3>Kof</h3>
+                    <p>Aprende y se adapta. Gana velocidad al resolver puzzles. (Forma de persona)</p>
+                </div>
+            </div>
+            <h2 class="title text-xl mt-4">Selecciona la Velocidad del Juego:</h2>
+            <div class="tempo-selection">
+                <div class="tempo-card" data-tempo="1">
+                    <h3>Normal (x1)</h3>
+                    <p>Velocidad estándar.</p>
+                </div>
+                <div class="tempo-card" data-tempo="1.5">
+                    <h3>Rápida (x1.5)</h3>
+                    <p>¡Un poco más veloz!</p>
+                </div>
+                <div class="tempo-card" data-tempo="2">
+                    <h3>Extrema (x2)</h3>
+                    <p>¡Solo para expertos!</p>
+                </div>
+            </div>
+            <button id="startButton" class="start-button" disabled>Selecciona personaje y velocidad</button>
+        </div>
+
+        <div id="gameScreen" class="game-area">
+            <div class="game-info">
+                <span id="cheeseCount">Quesos: 0 / 100</span>
+                <span id="timerDisplay" class="timer-display">Tiempo: 03:00</span>
+                <span id="characterNameDisplay"></span>
+            </div>
+            <canvas id="gameCanvas"></canvas>
+            <!-- Correctly positioned pause button -->
+            <button id="pauseButton" class="pause-button">Pausa</button>
+            <p class="instructions">
+                Usa <strong>W, A, S, D</strong> o las <strong>flechas del teclado</strong> para moverte. Haz clic con el mouse para interactuar con los quesos gigantes.
+            </p>
+        </div>
+    </div>
+
+    <!-- Puzzle Modal -->
+    <div id="puzzleModal" class="modal">
+        <div class="modal-content">
+            <h2>¡Pregunta de Queso Gigante!</h2>
+            <p id="puzzleQuestion"></p>
+            <input type="number" id="puzzleAnswerInput" placeholder="Tu respuesta" autofocus>
+            <p id="feedbackMessage" class="feedback-message"></p>
+            <div class="modal-buttons">
+                <button id="submitAnswerButton" class="modal-button">Responder</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="pauseModal" class="modal">
+        <div class="modal-content">
+            <h2>Juego en Pausa</h2>
+            <p>Elige una opción:</p>
+            <div class="modal-buttons">
+                <button id="resumeButton" class="modal-button">Continuar Juego</button>
+                <button id="exitToMenuButton" class="modal-button cancel">Salir al Menú Principal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Continue to Extra Level Modal -->
+    <div id="continueLevelModal" class="continue-modal">
+        <div class="modal-content">
+            <h2>¡Nivel Completado!</h2>
+            <p id="levelCompleteMessage"></p>
+            <div class="modal-buttons">
+                <button id="continueToExtraLevelButton" class="modal-button">Sí, ¡Vamos al siguiente laberinto!</button>
+                <button id="exitGameButton" class="modal-button cancel">No, salir del juego</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="gameOverModal" class="game-over-message">
+        <h2>¡Juego Terminado!</h2>
+        <p id="gameOverMessageText"></p>
+        <button id="restartButton" class="restart-button">Jugar de Nuevo</button>
+    </div>
+
+    <script>
+        // Game configuration
+        const TILE_SIZE = 40; // Size of each tile in pixels
+
+        // Current game level
+        let currentLevel = 1; // 1 for main level, 2 for extra level
+
+        // Level configurations
+        const LEVEL_CONFIGS = {
+            1: {
+                mapWidth: 15,
+                mapHeight: 15,
+                maxCheese: 100,
+                durationSeconds: 3 * 60, // 3 minutes
+                playerSpeedBaseDivisor: 10, // Base divisor for TILE_SIZE to get speed
+                giantCheeseRatio: 0.15 // 15% giant cheeses
+            },
+            2: { // Extra Level
+                mapWidth: 25,
+                mapHeight: 25,
+                maxCheese: 300,
+                durationSeconds: 5 * 60, // 5 minutes
+                playerSpeedBaseDivisor: 12, // Slightly slower base speed to adjust for larger map
+                giantCheeseRatio: 0.20 // 20% giant cheeses
+            }
+        };
+
+        // Colors
+        const WALL_COLOR = '#8e44ad'; // Purple
+        const PATH_COLOR = '#ecf0f1'; // Light gray
+        const PLAYER_COLOR = {
+            olli: '#ff9800', // Orange for Olli
+            corri: '#4caf50', // Green for Corri
+            kif: '#e53935', // Red for Kif
+            kof: '#2196f3' // Blue for Kof
+        };
+        const CHEESE_COLOR = '#ffd700'; // Gold
+        const GIANT_CHEESE_COLOR = '#ff8c00'; // Dark Orange
+
+        // Character specific properties
+        const CHARACTER_PROPS = {
+            olli: { name: 'Olli', speedFactor: 1, cheesePickupDelay: 0 },
+            corri: { name: 'Corri', speedFactor: 1.3, cheesePickupDelay: 0 },
+            kif: { name: 'Kif', speedFactor: 0.7, cheesePickupDelay: 500 }, // 500ms delay
+            kof: { name: 'Kof', speedFactor: 1, cheesePickupDelay: 0, puzzleBoostThreshold: 3 }
+        };
+
+        // Game state variables
+        let canvas, ctx;
+        let player = {
+            x: 0,
+            y: 0,
+            dx: 0, // direction x
+            dy: 0, // direction y
+            speed: 0,
+            cheeseCount: 0,
+            characterType: null,
+            isPickingUpCheese: false,
+            puzzleSolvedCount: 0
+        };
+        let maze = [];
+        let cheeses = [];
+        let giantCheeses = [];
+        let keysPressed = {};
+        let gameRunning = false;
+        let animationFrameId = null;
+        let currentPuzzle = null;
+        let puzzleAttemptCount = 0; // To track attempts for Kif
+        let mouseClickHandled = false; // To prevent multiple clicks on modals
+        let playerStartTile = {x: 0, y: 0}; // To store the starting tile coordinates
+
+        let gameTimerId = null; // Changed from gameTimerInterval to gameTimerId for setTimeout
+        let timeLeft = 0; // Time remaining in seconds (initialized by initGame)
+        let isCheeseDraining = false; // Flag for cheese draining
+        let cheeseDrainInterval = null; // Interval for cheese draining
+
+        let selectedTempoFactor = null; // Stores the selected tempo multiplier
+        let isPaused = false; // New variable to track pause state
+
+        // New enemy object
+        let enemy = {
+            x: 0,
+            y: 0,
+            speed: 0,
+            isActive: false,
+            stolenAmount: 10, // Amount of cheese stolen when colliding with player
+            hasConsumedGiantCheeseYet: false // New flag for timed giant cheese consumption
+        };
+
+        // Tone.js synths for sound effects
+        let cheeseSynth, correctAnswerSynth, wrongAnswerSynth, victorySynth, stolenCheeseSynth, giantCheeseConsumeSynth;
+        let audioContextInitialized = false;
+
+        // UI Elements
+        const characterSelectionScreen = document.getElementById('characterSelectionScreen');
+        const gameScreen = document.getElementById('gameScreen');
+        const startButton = document.getElementById('startButton');
+        const characterCards = document.querySelectorAll('.character-card');
+        const tempoCards = document.querySelectorAll('.tempo-card'); // New tempo cards
+        const cheeseCountDisplay = document.getElementById('cheeseCount');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const characterNameDisplay = document.getElementById('characterNameDisplay');
+        const puzzleModal = document.getElementById('puzzleModal');
+        const puzzleQuestionElem = document.getElementById('puzzleQuestion');
+        const puzzleAnswerInput = document.getElementById('puzzleAnswerInput');
+        const submitAnswerButton = document.getElementById('submitAnswerButton');
+        const feedbackMessageElem = document.getElementById('feedbackMessage');
+        const gameOverModal = document.getElementById('gameOverModal');
+        const gameOverMessageText = document.getElementById('gameOverMessageText');
+        const restartButton = document.getElementById('restartButton');
+        const continueLevelModal = document.getElementById('continueLevelModal'); // New modal
+        const levelCompleteMessage = document.getElementById('levelCompleteMessage'); // New message element
+        const continueToExtraLevelButton = document.getElementById('continueToExtraLevelButton'); // New button
+        const exitGameButton = document.getElementById('exitGameButton'); // New button
+        const pauseButton = document.getElementById('pauseButton'); // New pause button
+        const pauseModal = document.getElementById('pauseModal'); // New pause modal
+        const resumeButton = document.getElementById('resumeButton'); // New resume button
+        const exitToMenuButton = document.getElementById('exitToMenuButton'); // New exit to menu button
+
+        // --- Pathfinding (BFS) ---
+        // Finds the shortest path between two tiles in the maze using Breadth-First Search (BFS).
+        // Returns an array of tiles representing the path, or null if no path is found.
+        function findPath(start, end, maze, mapWidth, mapHeight) {
+            const queue = [];
+            const visited = new Set(); // Stores visited tile coordinates as strings "x,y"
+            const parent = new Map();  // Stores {child_key: parent_object} mapping for path reconstruction
+
+            queue.push(start);
+            visited.add(`${start.x},${start.y}`);
+            parent.set(`${start.x},${start.y}`, null); // Start node has no parent
+
+            // Directions for movement: Right, Down, Left, Up
+            const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+
+            while (queue.length > 0) {
+                const current = queue.shift();
+
+                // If the end tile is reached, reconstruct and return the path
+                if (current.x === end.x && current.y === end.y) {
+                    const path = [];
+                    let node = current;
+                    while (node !== null) {
+                        path.unshift(node); // Add to the beginning to get the path in correct order
+                        // Retrieve the parent object directly
+                        node = parent.get(`${node.x},${node.y}`);
+                    }
+                    return path;
+                }
+
+                // Explore neighbors
+                for (const [dx, dy] of directions) {
+                    const neighborX = current.x + dx;
+                    const neighborY = current.y + dy;
+                    const neighborKey = `${neighborX},${neighborY}`;
+
+                    // Check if neighbor is within bounds, is a path (not a wall), and has not been visited
+                    if (isWithinBounds(neighborX, neighborY, mapWidth, mapHeight) &&
+                        maze[neighborY][neighborX] === 0 &&
+                        !visited.has(neighborKey)) {
+
+                        visited.add(neighborKey);
+                        parent.set(neighborKey, { x: current.x, y: current.y }); // Store current as parent of neighbor (object)
+                        queue.push({ x: neighborX, y: neighborY });
+                    }
+                }
+            }
+            return null; // No path found
+        }
+
+        // --- Audio Initialization ---
+        function initAudio() {
+            // Only initialize Tone.js and create synths once
+            if (!audioContextInitialized) {
+                // Ensure Tone.context is available and running
+                Tone.start().then(() => {
+                    console.log("Tone.js audio context is running.");
+                    // Create synths only once
+                    cheeseSynth = new Tone.Synth({
+                        oscillator: { type: "triangle" },
+                        envelope: { attack: 0.01, decay: 0.1, sustain: 0.05, release: 0.1 }
+                    }).toDestination();
+
+                    correctAnswerSynth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "sine" },
+                        envelope: { attack: 0.02, decay: 0.1, sustain: 0.05, release: 0.2 }
+                    }).toDestination();
+
+                    wrongAnswerSynth = new Tone.NoiseSynth({
+                        envelope: { attack: 0.005, decay: 0.1, sustain: 0, release: 0.1 }
+                    }).toDestination();
+
+                    victorySynth = new Tone.Synth({
+                        oscillator: { type: "sine" },
+                        envelope: { attack: 0.1, decay: 0.8, sustain: 0, release: 0.5 }
+                    }).toDestination();
+
+                    stolenCheeseSynth = new Tone.NoiseSynth({ // Synth for stolen cheese (collision or giant cheese consumption)
+                        envelope: {
+                            attack: 0.01,
+                            decay: 0.3,
+                            sustain: 0,
+                            release: 0.2
+                        },
+                        noise: {
+                            type: "pink"
+                        }
+                    }).toDestination();
+
+                    giantCheeseConsumeSynth = new Tone.MembraneSynth({ // New synth for giant cheese consumption by enemy
+                        pitchDecay: 0.05,
+                        octaves: 8,
+                        oscillator: { type: "sine" },
+                        envelope: {
+                            attack: 0.001,
+                            decay: 0.4,
+                            sustain: 0.01,
+                            release: 0.1,
+                            attackCurve: "exponential"
+                        }
+                    }).toDestination();
+
+                    audioContextInitialized = true;
+                }).catch(e => {
+                    console.error("Error starting Tone.js audio context:", e);
+                });
+            }
+            // Ensure context is running if it was suspended (e.g., from a previous game session or modal)
+            if (Tone.context && Tone.context.rawContext && Tone.context.state !== 'running') {
+                Tone.context.rawContext.resume().then(() => {
+                    console.log("Tone.js audio context resumed.");
+                }).catch(e => {
+                    console.error("Error resuming Tone.js audio context:", e);
+                });
+            }
+        }
+
+        function stopAllGameSound() {
+            // Suspend the global Tone.context
+            if (Tone.context && Tone.context.rawContext && Tone.context.state === 'running') {
+                Tone.context.rawContext.suspend().then(() => {
+                    console.log("Tone.js audio context suspended.");
+                }).catch(e => {
+                    console.error("Error suspending Tone.js audio context:", e);
+                });
+            }
+        }
+
+        // --- Game Setup and Initialization ---
+
+        function initGame(level = 1) { // Default to level 1
+            initAudio(); // Ensure audio context is started and synths are ready
+
+            currentLevel = level;
+            const config = LEVEL_CONFIGS[currentLevel];
+
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+
+            // Set canvas size dynamically based on current level's map dimensions
+            canvas.width = config.mapWidth * TILE_SIZE;
+            canvas.height = config.mapHeight * TILE_SIZE;
+
+            // Reset game state for the new level
+            player.cheeseCount = 0;
+            player.dx = 0;
+            player.dy = 0;
+            player.isPickingUpCheese = false;
+            player.puzzleSolvedCount = 0; // Reset puzzle count for new level
+            cheeses = [];
+            giantCheeses = [];
+            keysPressed = {};
+            gameRunning = true;
+            isPaused = false; // Ensure game is not paused when starting
+            updateCheeseCountDisplay();
+            hideGameOverScreen(); // Ensure game over screen is hidden
+            hideContinueLevelModal(); // Ensure continue modal is hidden
+            hidePauseModal(); // Ensure pause modal is hidden
+
+            // Clear any lingering intervals/timeouts
+            if (gameTimerId) clearTimeout(gameTimerId); // Changed to clearTimeout
+            if (cheeseDrainInterval) clearInterval(cheeseDrainInterval);
+            isCheeseDraining = false;
+
+
+            // Set player speed based on current level's configuration AND selected tempo
+            player.speed = (TILE_SIZE / config.playerSpeedBaseDivisor) * selectedTempoFactor;
+
+            // Reset and start timer for the current level
+            timeLeft = config.durationSeconds;
+            updateTimerDisplay();
+            startMainTimer(); // Changed from setInterval to startMainTimer
+
+            // Generate maze and place elements for the current level
+            generateMaze(config.mapWidth, config.mapHeight);
+            placeCheeses(config.maxCheese, config.giantCheeseRatio);
+            placeGiantCheeses(config.maxCheese, config.giantCheeseRatio);
+
+            // Initialize enemy for Level 2
+            if (currentLevel === 2) {
+                enemy.isActive = true;
+                // Enemy speed slightly slower than player, scales with tempo
+                enemy.speed = (TILE_SIZE / LEVEL_CONFIGS[currentLevel].playerSpeedBaseDivisor) * selectedTempoFactor * 0.8;
+                enemy.hasConsumedGiantCheeseYet = false; // Reset for new level
+                resetEnemyPosition(); // Place enemy for the first time
+            } else {
+                enemy.isActive = false;
+                enemy.hasConsumedGiantCheeseYet = false; // Ensure it's false for level 1
+            }
+
+            startGameLoop();
+        }
+
+        // --- Maze Generation (Simple Random Walk) ---
+        function generateMaze(width, height) {
+            // Initialize maze with all walls
+            maze = Array(height).fill(0).map(() => Array(width).fill(1)); // 1 for wall, 0 for path
+
+            // Recursive backtracking algorithm for maze generation
+            function carvePath(cx, cy) {
+                const directions = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // Down, Right, Up, Left
+                // Shuffle directions
+                for (let i = directions.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [directions[i], directions[j]] = [directions[j], directions[i]];
+                }
+
+                for (const [dx, dy] of directions) {
+                    const nx = cx + dx * 2;
+                    const ny = cy + dy * 2;
+
+                    // Ensure the next cell is within bounds and is a wall before carving
+                    if (nx >= 0 && nx < width && ny >= 0 && ny < height && maze[ny][nx] === 1) {
+                        maze[cy + dy][cx + dx] = 0; // Carve path between current and next cell
+                        maze[ny][nx] = 0; // Carve next cell
+                        carvePath(nx, ny);
+                    }
+                }
+            }
+
+            // Start carving from a random cell
+            const startX = Math.floor(Math.random() * (width / 2)) * 2;
+            const startY = Math.floor(Math.random() * (height / 2)) * 2;
+            maze[startY][startX] = 0; // Set starting cell as path
+            carvePath(startX, startY);
+
+            // Set player's starting tile coordinates and exact position
+            playerStartTile.x = startX;
+            playerStartTile.y = startY;
+            player.x = playerStartTile.x * TILE_SIZE + TILE_SIZE / 2;
+            player.y = playerStartTile.y * TILE_SIZE + TILE_SIZE / 2;
+        }
+
+        // Helper functions for boundary and maze checks
+        function isWithinBounds(tileX, tileY, mapW, mapH) {
+            return tileX >= 0 && tileX < mapW && tileY >= 0 && tileY < mapH;
+        }
+
+        function isWall(tileX, tileY) {
+            const config = LEVEL_CONFIGS[currentLevel];
+            return isWithinBounds(tileX, tileY, config.mapWidth, config.mapHeight) && maze[tileY][tileX] === 1;
+        }
+
+        // --- Cheese Placement ---
+        function placeCheeses(maxTotalCheese, giantCheeseRatio) {
+            let placedCount = 0;
+            const config = LEVEL_CONFIGS[currentLevel];
+            const maxNormalCheeses = maxTotalCheese * (1 - giantCheeseRatio);
+
+            while (placedCount < maxNormalCheeses) {
+                const x = Math.floor(Math.random() * config.mapWidth);
+                const y = Math.floor(Math.random() * config.mapHeight);
+
+                // Check if the tile is a path and not occupied by player start, cheese, or giant cheese
+                const isPath = isWithinBounds(x, y, config.mapWidth, config.mapHeight) && maze[y][x] === 0;
+                const isOccupiedByCheese = cheeses.some(c => c.x === x && c.y === y);
+                const isOccupiedByGiantCheese = giantCheeses.some(gc => gc.x === x && gc.y === y);
+                const isPlayerStart = (playerStartTile.x === x && playerStartTile.y === y); // Use the actual start tile
+
+                if (isPath && !isOccupiedByCheese && !isOccupiedByGiantCheese && !isPlayerStart) {
+                    cheeses.push({ x: x, y: y });
+                    placedCount++;
+                }
+            }
+        }
+
+        // --- Giant Cheese Placement ---
+        function placeGiantCheeses(maxTotalCheese, giantCheeseRatio) {
+            let placedCount = 0;
+            const config = LEVEL_CONFIGS[currentLevel];
+            const maxGiantCheeses = Math.floor(maxTotalCheese * giantCheeseRatio);
+
+            while (placedCount < maxGiantCheeses) {
+                const x = Math.floor(Math.random() * config.mapWidth);
+                const y = Math.floor(Math.random() * config.mapHeight);
+
+                const isPath = isWithinBounds(x, y, config.mapWidth, config.mapHeight) && maze[y][x] === 0;
+                const isOccupiedByCheese = cheeses.some(c => c.x === x && c.y === y);
+                const isPlayerStart = (playerStartTile.x === x && playerStartTile.y === y);
+
+                if (isPath && !isOccupiedByCheese && !isPlayerStart) {
+                    giantCheeses.push({ x: x, y: y });
+                    placedCount++;
+                }
+            }
+        }
+
+        // --- Game Loop ---
+        function startGameLoop() {
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId); // Stop any existing loop
+            }
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function gameLoop() {
+            if (!gameRunning || isPaused) return; // Added isPaused check
+
+            update();
+            draw();
+
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        // --- Update Game State ---
+        function update() {
+            if (player.isPickingUpCheese) return; // Player is paused
+
+            const currentSpeed = player.speed * CHARACTER_PROPS[player.characterType].speedFactor;
+            let newPx = player.x + player.dx * currentSpeed;
+            let newPy = player.y + player.dy * currentSpeed;
+
+            const playerRadius = TILE_SIZE / 4; // Player circle radius
+            const enemyRadius = TILE_SIZE / 3; // Enemy is larger, declared here to be always available
+
+            // Current tile of the player (center)
+            const currentPlayerTileX = Math.floor(player.x / TILE_SIZE);
+            const currentPlayerTileY = Math.floor(player.y / TILE_SIZE);
+
+            let collisionX = false;
+            let collisionY = false;
+
+            // Check horizontal movement collision for player
+            if (player.dx !== 0) {
+                const checkXCoord = player.dx > 0 ? newPx + playerRadius : newPx - playerRadius;
+                const tileXAtCheckCoord = Math.floor(checkXCoord / TILE_SIZE);
+
+                // Ensure tileXAtCheckCoord is valid before checking wall, and if it's a new tile, check if it's a wall.
+                if (isWithinBounds(tileXAtCheckCoord, currentPlayerTileY, LEVEL_CONFIGS[currentLevel].mapWidth, LEVEL_CONFIGS[currentLevel].mapHeight) &&
+                    tileXAtCheckCoord !== currentPlayerTileX && isWall(tileXAtCheckCoord, currentPlayerTileY)) {
+                    collisionX = true;
+                }
+            }
+
+            // Check vertical movement collision for player
+            if (player.dy !== 0) {
+                const checkYCoord = player.dy > 0 ? newPy + playerRadius : newPy - playerRadius;
+                const tileYAtCheckCoord = Math.floor(checkYCoord / TILE_SIZE);
+
+                // Ensure tileYAtCheckCoord is valid before checking wall, and if it's a new tile, check if it's a wall.
+                if (isWithinBounds(currentPlayerTileX, tileYAtCheckCoord, LEVEL_CONFIGS[currentLevel].mapWidth, LEVEL_CONFIGS[currentLevel].mapHeight) &&
+                    tileYAtCheckCoord !== currentPlayerTileY && isWall(currentPlayerTileX, tileYAtCheckCoord)) {
+                    collisionY = true;
+                }
+            }
+
+            // Diagonal collision check (for corner cases) for player
+            if (player.dx !== 0 && player.dy !== 0) {
+                const potentialNextTileX = Math.floor(newPx / TILE_SIZE);
+                const potentialNextTileY = Math.floor(newPy / TILE_SIZE);
+
+                // Check if the diagonally targeted tile is within bounds and is a wall
+                if (isWall(potentialNextTileX, potentialNextTileY)) {
+                    // If moving diagonally into a wall, determine if it's a "corner trap" or a straight collision
+                    if (isWall(currentPlayerTileX, potentialNextTileY) && isWall(potentialNextTileX, currentPlayerTileY)) {
+                        collisionX = true;
+                        collisionY = true;
+                    } else if (isWall(currentPlayerTileX, potentialNextTileY)) {
+                        collisionY = true; // Block vertical movement if side wall is hit
+                    } else if (isWall(potentialNextTileX, currentPlayerTileY)) {
+                        collisionX = true; // Block horizontal movement if top/bottom wall is hit
+                    }
+                }
+            }
+
+            // Apply player movement after collision checks
+            if (!collisionX) {
+                player.x = newPx;
+            } else {
+                // If collided, snap to wall edge
+                if (player.dx > 0) player.x = currentPlayerTileX * TILE_SIZE + TILE_SIZE - playerRadius;
+                if (player.dx < 0) player.x = currentPlayerTileX * TILE_SIZE + playerRadius;
+            }
+
+            if (!collisionY) {
+                player.y = newPy;
+            } else {
+                // If collided, snap to wall edge
+                if (player.dy > 0) player.y = currentPlayerTileY * TILE_SIZE + TILE_SIZE - playerRadius;
+                if (player.dy < 0) player.y = currentPlayerTileY * TILE_SIZE + playerRadius;
+            }
+
+            // Keep player within bounds of the canvas
+            player.x = Math.max(playerRadius, Math.min(canvas.width - playerRadius, player.x));
+            player.y = Math.max(playerRadius, Math.min(canvas.height - playerRadius, player.y));
+
+
+            // Check for regular cheese pickup
+            for (let i = 0; i < cheeses.length; i++) {
+                const cheese = cheeses[i];
+                const distSq = Math.pow(player.x - (cheese.x * TILE_SIZE + TILE_SIZE / 2), 2) +
+                               Math.pow(player.y - (cheese.y * TILE_SIZE + TILE_SIZE / 2), 2);
+                if (distSq < (TILE_SIZE / 2) * (TILE_SIZE / 2)) {
+                    cheeses.splice(i, 1);
+                    player.cheeseCount++;
+                    updateCheeseCountDisplay();
+                    playCheesePickupSound(); // Play sound effect
+
+                    if (player.characterType === 'kif') { // Adjusted for Kif
+                        player.isPickingUpCheese = true;
+                        setTimeout(() => {
+                            player.isPickingUpCheese = false;
+                        }, CHARACTER_PROPS.kif.cheesePickupDelay); // Adjusted for Kif
+                    }
+                    break;
+                }
+            }
+
+            // Update enemy position and check for player collision if active
+            if (enemy.isActive) {
+                const enemyCurrentTile = { x: Math.floor(enemy.x / TILE_SIZE), y: Math.floor(enemy.y / TILE_SIZE) };
+                const playerCurrentTile = { x: Math.floor(player.x / TILE_SIZE), y: Math.floor(player.y / TILE_SIZE) };
+
+                // Only calculate path if enemy is on a valid maze tile and not already at player's tile
+                if (maze[enemyCurrentTile.y] && maze[enemyCurrentTile.y][enemyCurrentTile.x] === 0 &&
+                    (enemyCurrentTile.x !== playerCurrentTile.x || enemyCurrentTile.y !== playerCurrentTile.y)) {
+
+                    const path = findPath(enemyCurrentTile, playerCurrentTile, maze, LEVEL_CONFIGS[currentLevel].mapWidth, LEVEL_CONFIGS[currentLevel].mapHeight);
+
+                    if (path && path.length > 1) { // Path exists and has at least one step after current tile
+                        const nextTile = path[1]; // The next tile to move to
+
+                        let dx = (nextTile.x * TILE_SIZE + TILE_SIZE / 2) - enemy.x;
+                        let dy = (nextTile.y * TILE_SIZE + TILE_SIZE / 2) - enemy.y;
+                        const distanceToNextTileCenter = Math.sqrt(dx * dx + dy * dy);
+
+                        if (distanceToNextTileCenter > enemy.speed) {
+                            // Move towards the center of the next tile
+                            enemy.x += (dx / distanceToNextTileCenter) * enemy.speed;
+                            enemy.y += (dy / distanceToNextTileCenter) * enemy.speed;
+                        } else {
+                            // Snap to the center of the next tile if very close
+                            enemy.x = nextTile.x * TILE_SIZE + TILE_SIZE / 2;
+                            enemy.y = nextTile.y * TILE_SIZE + TILE_SIZE / 2;
+                        }
+                    }
+                }
+
+                // Collision between enemy and player
+                const distPlayerEnemySq = Math.pow(player.x - enemy.x, 2) + Math.pow(player.y - enemy.y, 2);
+                const collisionThresholdSq = Math.pow(playerRadius + enemyRadius, 2);
+
+                if (distPlayerEnemySq < collisionThresholdSq) { // If enemy touches player
+                    if (player.cheeseCount >= enemy.stolenAmount) {
+                        player.cheeseCount = Math.max(0, player.cheeseCount - enemy.stolenAmount);
+                        updateCheeseCountDisplay();
+                        playStolenCheeseSound(); // Play sound for cheese stolen
+                    } else if (player.cheeseCount > 0) { // If less than stolenAmount, steal all remaining
+                        player.cheeseCount = 0;
+                        updateCheeseCountDisplay();
+                        playStolenCheeseSound();
+                    }
+
+                    // Reset enemy position to a new random location after stealing
+                    resetEnemyPosition();
+                }
+            }
+
+            // Check game over condition
+            checkGameEndConditions();
+        }
+
+        // --- Function to reset enemy position ---
+        function resetEnemyPosition() {
+            const config = LEVEL_CONFIGS[currentLevel];
+            let newEnemyX, newEnemyY;
+            const playerTileX = Math.floor(player.x / TILE_SIZE);
+            const playerTileY = Math.floor(player.y / TILE_SIZE);
+
+            do {
+                newEnemyX = Math.floor(Math.random() * config.mapWidth);
+                newEnemyY = Math.floor(Math.random() * config.mapHeight);
+            } while (
+                maze[newEnemyY][newEnemyX] === 1 || // Must be a path (not a wall)
+                (newEnemyX === playerTileX && newEnemyY === playerTileY) || // Not on player's tile
+                cheeses.some(c => c.x === newEnemyX && c.y === newEnemyY) || // Not on a regular cheese
+                giantCheeses.some(gc => gc.x === newEnemyX && gc.y === newEnemyY) || // Not on a giant cheese
+                (Math.abs(newEnemyX - playerTileX) < 5 && Math.abs(newEnemyY - playerTileY) < 5) // Not too close to player (at least 5 tiles away)
+            );
+            enemy.x = newEnemyX * TILE_SIZE + TILE_SIZE / 2;
+            enemy.y = newEnemyY * TILE_SIZE + TILE_SIZE / 2;
+        }
+
+
+        // --- Pause/Resume Game Logic ---
+        function togglePause() {
+            if (!gameRunning) return; // Can only pause if game is running
+
+            isPaused = !isPaused;
+
+            if (isPaused) {
+                // Pause the game
+                cancelAnimationFrame(animationFrameId);
+                if (gameTimerId) clearTimeout(gameTimerId); // Changed to clearTimeout
+                if (cheeseDrainInterval) clearInterval(cheeseDrainInterval);
+                stopAllGameSound(); // Suspend audio context
+                showPauseModal();
+            } else {
+                // Resume the game
+                hidePauseModal();
+                initAudio(); // Resume audio context
+                startGameLoop(); // Resume animation frame
+                startMainTimer(); // Changed from setInterval to startMainTimer
+                // Only resume cheese draining if it was active and there are still cheeses on the map
+                if (isCheeseDraining && (cheeses.length > 0 || giantCheeses.length > 0)) {
+                    cheeseDrainInterval = setInterval(drainRandomCheese, 1000);
+                }
+            }
+        }
+
+        // --- Main Game Timer Logic (recursive setTimeout) ---
+        function startMainTimer() {
+            if (gameTimerId) clearTimeout(gameTimerId); // Clear any existing timeout before setting a new one
+
+            gameTimerId = setTimeout(() => {
+                if (!gameRunning || isPaused) {
+                    // If the game is not running or paused, do not schedule the next timeout.
+                    // This effectively stops the timer chain when the game ends or is paused.
+                    return;
+                }
+
+                timeLeft--;
+                updateTimerDisplay();
+
+                const giantCheeseConsumptionTime = (4 * 60); // 4:00 minutes remaining (240 seconds) for Level 2
+
+                // Enemy consumes giant cheese at 4:00 mark (only in Level 2)
+                if (currentLevel === 2 && !enemy.hasConsumedGiantCheeseYet && timeLeft <= giantCheeseConsumptionTime) {
+                    if (giantCheeses.length > 0) { // Only consume if there are giant cheeses left
+                        const numGiantCheesesToConsume = 3;
+                        enemyConsumeGiantCheese(numGiantCheesesToConsume);
+                        enemy.hasConsumedGiantCheeseYet = true; // Mark as consumed
+                    }
+                }
+
+                // Start draining regular/giant cheeses when 59 seconds remain
+                if (timeLeft <= 59 && !isCheeseDraining) {
+                    if (cheeses.length > 0 || giantCheeses.length > 0) { // Only drain if there are cheeses left
+                        isCheeseDraining = true;
+                        cheeseDrainInterval = setInterval(drainRandomCheese, 1000); // Remove one cheese/giant cheese every second
+                    }
+                }
+
+                if (timeLeft <= 0) {
+                    if (gameTimerId) clearTimeout(gameTimerId); // Ensure the last timeout is cleared
+                    gameTimerId = null; // Clear the ID
+                    if (cheeseDrainInterval) clearInterval(cheeseDrainInterval); // Stop draining
+                    showGameOverScreen(false, true); // False for lose, true for time-out
+                } else {
+                    startMainTimer(); // Schedule the next tick after 1 second
+                }
+                checkGameEndConditions(); // Check win/lose conditions after time update
+            }, 1000);
+        }
+
+
+        // Function for enemy to consume giant cheeses
+        function enemyConsumeGiantCheese(amount) {
+            console.log(`Enemy consuming ${amount} giant cheeses!`);
+            const numToSteal = Math.min(amount, giantCheeses.length); // Ensure not to steal more than available
+            for (let i = 0; i < numToSteal; i++) {
+                const randomIndex = Math.floor(Math.random() * giantCheeses.length);
+                giantCheeses.splice(randomIndex, 1);
+            }
+            updateCheeseCountDisplay();
+            playGiantCheeseConsumeSound(); // Play new sound for giant cheese consumption
+        }
+
+
+        function drainRandomCheese() {
+            // Prioritize regular cheeses if available
+            if (cheeses.length > 0) {
+                const randomIndex = Math.floor(Math.random() * cheeses.length);
+                cheeses.splice(randomIndex, 1);
+            } else if (giantCheeses.length > 0) { // If no regular cheeses, drain giant cheeses
+                const randomIndex = Math.floor(Math.random() * giantCheeses.length);
+                giantCheeses.splice(randomIndex, 1);
+            } else {
+                // If no more cheeses (regular or giant) to drain from the map, stop draining
+                clearInterval(cheeseDrainInterval);
+                cheeseDrainInterval = null;
+                isCheeseDraining = false;
+            }
+            updateCheeseCountDisplay();
+            // Play a subtle sound for cheese draining if desired
+            // Example: new Tone.NoiseSynth().toDestination().triggerAttackRelease("32n");
+            checkGameEndConditions(); // Check win/lose conditions after draining
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            timerDisplay.textContent = `Tiempo: ${formattedTime}`;
+        }
+
+        // --- Draw Game Elements ---
+        function draw() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw maze
+            const config = LEVEL_CONFIGS[currentLevel];
+            for (let y = 0; y < config.mapHeight; y++) {
+                for (let x = 0; x < config.mapWidth; x++) {
+                    ctx.fillStyle = maze[y][x] === 1 ? WALL_COLOR : PATH_COLOR;
+                    ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                }
+            }
+
+            // Draw regular cheeses
+            ctx.fillStyle = CHEESE_COLOR;
+            cheeses.forEach(cheese => {
+                ctx.beginPath();
+                ctx.arc(cheese.x * TILE_SIZE + TILE_SIZE / 2, cheese.y * TILE_SIZE + TILE_SIZE / 2, TILE_SIZE / 4, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Draw giant cheeses
+            ctx.fillStyle = GIANT_CHEESE_COLOR;
+            giantCheeses.forEach(gc => {
+                ctx.beginPath();
+                ctx.arc(gc.x * TILE_SIZE + TILE_SIZE / 2, gc.y * TILE_SIZE + TILE_SIZE / 2, TILE_SIZE / 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#fff'; // White border for giant cheese
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            });
+
+            // Draw player
+            ctx.fillStyle = PLAYER_COLOR[player.characterType];
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, TILE_SIZE / 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Draw enemy if active
+            if (enemy.isActive) {
+                ctx.fillStyle = '#ff0000'; // Red body
+                ctx.beginPath();
+                ctx.arc(enemy.x, enemy.y, TILE_SIZE / 3, 0, Math.PI * 2); // Larger than player
+                ctx.fill();
+                ctx.strokeStyle = '#000000'; // Black border
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+        }
+
+        // --- Sound Functions ---
+        function playCheesePickupSound() {
+            if (audioContextInitialized && Tone.context && Tone.context.state === 'running') {
+                cheeseSynth.triggerAttackRelease("C5", "8n"); // A quick C5 tone
+            }
+        }
+
+        function playCorrectAnswerSound() {
+            if (audioContextInitialized && Tone.context && Tone.context.state === 'running') {
+                correctAnswerSynth.triggerAttackRelease(["C5", "E5", "G5"], "4n"); // A simple C major chord
+            }
+        }
+
+        function playIncorrectAnswerSound() {
+            if (audioContextInitialized && Tone.context && Tone.context.state === 'running') {
+                wrongAnswerSynth.triggerAttackRelease("16n"); // A short noise burst
+            }
+        }
+
+        function playVictoryMusic() {
+            if (audioContextInitialized && Tone.context && Tone.context.state === 'running') {
+                const now = Tone.now();
+                // Simple happy arpeggio
+                victorySynth.triggerAttackRelease("C5", "8n", now);
+                victorySynth.triggerAttackRelease("E5", "8n", now + 0.15);
+                victorySynth.triggerAttackRelease("G5", "8n", now + 0.3);
+                victorySynth.triggerAttackRelease("C6", "8n", now + 0.45);
+            }
+        }
+
+        function playStolenCheeseSound() {
+            if (audioContextInitialized && Tone.context && Tone.context.state === 'running') {
+                stolenCheeseSynth.triggerAttackRelease("8n"); // A short noise burst
+            }
+        }
+
+        function playGiantCheeseConsumeSound() {
+            if (audioContextInitialized && Tone.context && Tone.context.state === 'running') {
+                giantCheeseConsumeSynth.triggerAttackRelease("C2", "0.5s"); // Low thud sound
+            }
+        }
+
+        // --- Game End Conditions Check ---
+        function checkGameEndConditions() {
+            const currentMaxCheese = LEVEL_CONFIGS[currentLevel].maxCheese;
+
+            if (player.cheeseCount >= currentMaxCheese) {
+                gameRunning = false;
+                cancelAnimationFrame(animationFrameId);
+                if (gameTimerId) clearTimeout(gameTimerId); // Changed to clearTimeout
+                gameTimerId = null; // Clear the ID
+                if (cheeseDrainInterval) clearInterval(cheeseDrainInterval);
+                isCheeseDraining = false; // Reset flag
+                stopAllGameSound(); // Suspend audio context
+                playVictoryMusic(); // Play victory music
+
+                if (currentLevel === 1) {
+                    showContinueLevelModal();
+                } else { // currentLevel === 2 (extra level completed)
+                    showGameOverScreen(true); // Final win
+                }
+            } else if (cheeses.length === 0 && giantCheeses.length === 0 && player.cheeseCount < currentMaxCheese) {
+                 // All cheese collected/drained from map, but not enough to reach max cheese for the level
+                 gameRunning = false;
+                 cancelAnimationFrame(animationFrameId);
+                 if (gameTimerId) clearTimeout(gameTimerId); // Changed to clearTimeout
+                 gameTimerId = null; // Clear the ID
+                 if (cheeseDrainInterval) clearInterval(cheeseDrainInterval); // Stop draining
+                 isCheeseDraining = false; // Reset flag
+                 stopAllGameSound(); // Suspend audio context
+                 showGameOverScreen(false, false); // Player lost (ran out of cheese)
+            }
+        }
+
+        // --- Event Listeners ---
+        function addGlobalEventListeners() {
+            window.addEventListener('keydown', (e) => {
+                // Only allow movement if game is running and not paused
+                if (gameRunning && !isPaused) {
+                    keysPressed[e.key.toLowerCase()] = true;
+                    updatePlayerDirection();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                // Always record key up to ensure proper state management
+                delete keysPressed[e.key.toLowerCase()];
+                if (gameRunning && !isPaused) {
+                    updatePlayerDirection();
+                }
+            });
+
+            // Canvas specific event listeners (added here once globally)
+            document.getElementById('gameCanvas').addEventListener('click', handleCanvasClick);
+            document.getElementById('gameCanvas').addEventListener('touchstart', handleCanvasTouchStart);
+
+            characterCards.forEach(card => {
+                card.addEventListener('click', () => {
+                    characterCards.forEach(c => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                    player.characterType = card.dataset.character;
+                    checkStartButtonStatus(); // Check if both character and tempo are selected
+                });
+            });
+
+            tempoCards.forEach(card => { // New tempo selection logic
+                card.addEventListener('click', () => {
+                    tempoCards.forEach(c => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                    selectedTempoFactor = parseFloat(card.dataset.tempo);
+                    checkStartButtonStatus(); // Check if both character and tempo are selected
+                });
+            });
+
+            startButton.addEventListener('click', () => {
+                if (player.characterType && selectedTempoFactor !== null) { // Ensure both are selected
+                    characterSelectionScreen.style.display = 'none';
+                    gameScreen.style.display = 'flex';
+                    initGame(1); // Always start with level 1 from selection screen
+                    characterNameDisplay.textContent = `Personaje: ${CHARACTER_PROPS[player.characterType].name}`;
+                }
+            });
+
+            submitAnswerButton.addEventListener('click', handleSubmitPuzzle);
+            puzzleAnswerInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    handleSubmitPuzzle();
+                }
+            });
+
+            restartButton.addEventListener('click', () => {
+                hideGameOverScreen(); // Hide the game over modal
+                // Reset to character selection, always starting at level 1
+                currentLevel = 1;
+                characterSelectionScreen.style.display = 'block'; // Show character selection
+                gameScreen.style.display = 'none'; // Hide game screen
+                startButton.disabled = true;
+                startButton.textContent = 'Selecciona personaje y velocidad'; // Reset button text
+                characterCards.forEach(c => c.classList.remove('selected'));
+                tempoCards.forEach(c => c.classList.remove('selected')); // Deselect tempo
+                player.characterType = null; // Now it's safe to reset
+                selectedTempoFactor = null; // Reset selected tempo
+            });
+
+            // Event listeners for the new continue level modal buttons
+            continueToExtraLevelButton.addEventListener('click', () => {
+                hideContinueLevelModal();
+                initGame(2); // Start extra level
+            });
+
+            exitGameButton.addEventListener('click', () => {
+                hideContinueLevelModal();
+                // When exiting from level complete, it's considered a win for the current level
+                showGameOverScreen(true);
+            });
+
+            // Pause button event listener
+            pauseButton.addEventListener('click', togglePause);
+            resumeButton.addEventListener('click', togglePause); // Resume button uses the same toggle
+            exitToMenuButton.addEventListener('click', () => {
+                hidePauseModal();
+                // Clear all game state and return to main menu
+                gameRunning = false;
+                cancelAnimationFrame(animationFrameId);
+                if (gameTimerId) clearTimeout(gameTimerId); // Changed to clearTimeout
+                gameTimerId = null; // Clear the ID
+                if (cheeseDrainInterval) clearInterval(cheeseDrainInterval);
+                isCheeseDraining = false;
+                stopAllGameSound(); // Stop all sounds
+                currentLevel = 1; // Reset to level 1
+                characterSelectionScreen.style.display = 'block';
+                gameScreen.style.display = 'none';
+                startButton.disabled = true;
+                startButton.textContent = 'Selecciona personaje y velocidad';
+                characterCards.forEach(c => c.classList.remove('selected'));
+                tempoCards.forEach(c => c.classList.remove('selected'));
+                player.characterType = null;
+                selectedTempoFactor = null;
+            });
+        }
+
+        // Function to check if both character and tempo are selected
+        function checkStartButtonStatus() {
+            if (player.characterType !== null && selectedTempoFactor !== null) {
+                startButton.disabled = false;
+                startButton.textContent = `¡Jugar como ${CHARACTER_PROPS[player.characterType].name} (Velocidad x${selectedTempoFactor})!`;
+            } else {
+                startButton.disabled = true;
+                startButton.textContent = 'Selecciona personaje y velocidad';
+            }
+        }
+
+        function updatePlayerDirection() {
+            player.dx = 0;
+            player.dy = 0;
+
+            // WASD controls
+            if (keysPressed['w']) player.dy = -1;
+            if (keysPressed['s']) player.dy = 1;
+            if (keysPressed['a']) player.dx = -1;
+            if (keysPressed['d']) player.dx = 1;
+
+            // Arrow key controls
+            if (keysPressed['arrowup']) player.dy = -1;
+            if (keysPressed['arrowdown']) player.dy = 1;
+            if (keysPressed['arrowleft']) player.dx = -1;
+            if (keysPressed['arrowright']) player.dx = 1;
+
+            // Normalize diagonal movement
+            if (player.dx !== 0 && player.dy !== 0) {
+                const diagonalFactor = Math.sqrt(0.5);
+                player.dx *= diagonalFactor;
+                player.dy *= diagonalFactor;
+            }
+        }
+
+        function handleCanvasClick(event) {
+            // Prevent multiple interactions if a modal is open or click is already handled
+            if (mouseClickHandled || puzzleModal.style.display === 'flex' || continueLevelModal.style.display === 'flex' || gameOverModal.style.display === 'flex' || pauseModal.style.display === 'flex') return;
+            mouseClickHandled = true;
+
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = event.clientX - rect.left;
+            const mouseY = event.clientY - rect.top;
+
+            const clickedTileX = Math.floor(mouseX / TILE_SIZE);
+            const clickedTileY = Math.floor(mouseY / TILE_SIZE);
+
+            const playerTileX = Math.floor(player.x / TILE_SIZE);
+            const playerTileY = Math.floor(player.y / TILE_SIZE);
+
+            // Check if player is adjacent to a giant cheese and clicks on it
+            const isAdjacent = Math.abs(clickedTileX - playerTileX) <= 1 && Math.abs(clickedTileY - playerTileY) <= 1;
+
+            if (isAdjacent) {
+                const giantCheeseIndex = giantCheeses.findIndex(gc => gc.x === clickedTileX && gc.y === clickedTileY);
+                if (giantCheeseIndex !== -1) {
+                    currentPuzzle = {
+                        index: giantCheeseIndex,
+                        ...generatePuzzleQuestion() // Changed to generatePuzzleQuestion
+                    };
+                    showPuzzleModal(currentPuzzle.question);
+                }
+            }
+            setTimeout(() => { mouseClickHandled = false; }, 200);
+        }
+
+        function handleCanvasTouchStart(event) {
+            event.preventDefault();
+            handleCanvasClick(event.touches[0]);
+        }
+
+        // --- UI Update Functions ---
+        function updateCheeseCountDisplay() {
+            cheeseCountDisplay.textContent = `Quesos: ${player.cheeseCount} / ${LEVEL_CONFIGS[currentLevel].maxCheese}`;
+        }
+
+        function showPuzzleModal(question) {
+            puzzleQuestionElem.textContent = question;
+            puzzleAnswerInput.value = '';
+            feedbackMessageElem.style.display = 'none';
+            puzzleModal.style.display = 'flex';
+            puzzleAnswerInput.focus();
+            // Pause game when puzzle modal is open
+            gameRunning = false;
+            cancelAnimationFrame(animationFrameId);
+            if (gameTimerId) clearTimeout(gameTimerId); // Changed to clearTimeout
+            gameTimerId = null; // Clear the ID
+            if (cheeseDrainInterval) clearInterval(cheeseDrainInterval);
+            stopAllGameSound(); // Suspend audio context
+        }
+
+        function hidePuzzleModal() {
+            puzzleModal.style.display = 'none';
+            currentPuzzle = null;
+            puzzleAttemptCount = 0;
+            // Resume game when puzzle modal is closed
+            gameRunning = true;
+            startGameLoop(); // Resume animation frame
+            startMainTimer(); // Changed from setInterval to startMainTimer
+            // Only resume cheese draining if it was active and there are still cheeses on the map
+            if (isCheeseDraining && (cheeses.length > 0 || giantCheeses.length > 0)) {
+                cheeseDrainInterval = setInterval(drainRandomCheese, 1000);
+            }
+            initAudio(); // Resume audio context
+        }
+
+        function showPauseModal() {
+            pauseModal.style.display = 'flex';
+        }
+
+        function hidePauseModal() {
+            pauseModal.style.display = 'none';
+        }
+
+        function showContinueLevelModal() {
+            levelCompleteMessage.textContent = `¡Has recogido todos los ${LEVEL_CONFIGS[currentLevel].maxCheese} quesos de este laberinto! ¿Quieres intentar el laberinto extra? ¡Es más grande y tiene más queso!`;
+            continueLevelModal.style.display = 'flex';
+            // Pause all game activity when this modal is shown
+            gameRunning = false;
+            cancelAnimationFrame(animationFrameId);
+            if (gameTimerId) clearTimeout(gameTimerId); // Changed to clearTimeout
+            gameTimerId = null; // Clear the ID
+            if (cheeseDrainInterval) clearInterval(cheeseDrainInterval);
+            stopAllGameSound(); // Suspend audio context
+        }
+
+        function hideContinueLevelModal() {
+            continueLevelModal.style.display = 'none';
+            // Game will be re-initialized or ended, so no need to explicitly resume here
+        }
+
+
+        function showGameOverScreen(win, timedOut = false) {
+            gameOverModal.style.display = 'flex';
+            // Safely get character name, with a fallback if characterType is not set
+            const charName = player.characterType ? CHARACTER_PROPS[player.characterType].name : "Jugador";
+            const currentMaxCheese = LEVEL_CONFIGS[currentLevel].maxCheese;
+
+            if (win) {
+                gameOverMessageText.textContent = `¡Felicidades, ${charName}! Has reunido ${player.cheeseCount} quesos. ¡Eres un experto en el laberinto!`;
+                gameOverMessageText.style.color = '#28a745'; // Green for win
+            } else if (timedOut) {
+                gameOverMessageText.textContent = `¡Se acabó el tiempo, ${charName}! Has reunido ${player.cheeseCount} quesos. ¡Inténtalo de nuevo!`;
+                gameOverMessageText.style.color = '#dc3545'; // Red for lose
+            } else { // Ran out of cheese before time, or other lose condition
+                gameOverMessageText.textContent = `¡Oh no, ${charName}! Te quedaste sin quesos. Has reunido ${player.cheeseCount} quesos. ¡No te rindas!`;
+                gameOverMessageText.style.color = '#dc3545'; // Red for lose
+            }
+            gameRunning = false;
+            cancelAnimationFrame(animationFrameId);
+            if (gameTimerId) clearTimeout(gameTimerId); // Changed to clearTimeout
+            gameTimerId = null; // Clear the ID
+            if (cheeseDrainInterval) { // Clear cheese draining if active
+                clearInterval(cheeseDrainInterval);
+                cheeseDrainInterval = null;
+                isCheeseDraining = false;
+            }
+            stopAllGameSound(); // Stop all sounds
+        }
+
+        function hideGameOverScreen() {
+            gameOverModal.style.display = 'none';
+        }
+
+        // --- Puzzle Logic ---
+        function generatePuzzleQuestion() { // Renamed function
+            const questionType = Math.random() < 0.5 ? 'multiplication' : 'division'; // 50% chance for each
+
+            if (questionType === 'multiplication') {
+                const num = Math.floor(Math.random() * 12) + 1; // Numbers 1 to 12
+                return {
+                    question: `¿Cuánto es ${num} x 10?`,
+                    answer: num * 10
+                };
+            } else { // division
+                const num = (Math.floor(Math.random() * 10) + 1) * 2; // Even numbers 2 to 20
+                return {
+                    question: `¿Cuánto es ${num} / 2?`,
+                    answer: num / 2
+                };
+            }
+        }
+
+        function handleSubmitPuzzle() {
+            if (!currentPuzzle) return;
+
+            const userAnswer = parseInt(puzzleAnswerInput.value);
+            feedbackMessageElem.style.display = 'block';
+
+            if (userAnswer === currentPuzzle.answer) {
+                feedbackMessageElem.textContent = '¡Correcto! ¡Has ganado más queso!';
+                feedbackMessageElem.classList.remove('incorrect');
+                feedbackMessageElem.classList.add('correct');
+                playCorrectAnswerSound(); // Play correct sound
+
+                if (currentPuzzle.index !== null) {
+                    giantCheeses.splice(currentPuzzle.index, 1);
+                }
+                player.cheeseCount += 5;
+                updateCheeseCountDisplay();
+                player.puzzleSolvedCount++;
+
+                if (player.characterType === 'kof' && player.puzzleSolvedCount === CHARACTER_PROPS.kof.puzzleBoostThreshold) { // Adjusted for Kof
+                    CHARACTER_PROPS.kof.speedFactor = 1.2; // Adjusted for Kof
+                    feedbackMessageElem.textContent += ' ¡Kof se siente más rápido!'; // Adjusted name
+                }
+
+                setTimeout(hidePuzzleModal, 1000);
+            } else {
+                feedbackMessageElem.textContent = '¡Incorrecto! Inténtalo de nuevo.';
+                feedbackMessageElem.classList.remove('correct');
+                feedbackMessageElem.classList.add('incorrect');
+                puzzleAnswerInput.value = '';
+                puzzleAnswerInput.focus();
+                puzzleAttemptCount++;
+                playIncorrectAnswerSound(); // Play incorrect sound
+            }
+            checkGameEndConditions(); // Check game end after puzzle answer
+        }
+
+        // Initial setup on window load
+        window.onload = function() {
+            addGlobalEventListeners();
+        };
+
+    </script>
+</body>
+</html>
